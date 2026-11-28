@@ -108,7 +108,7 @@ header{padding:6px 5px 16px;border-bottom:0}
 .brand-mark{height:35px;width:35px;border:1px solid var(--edge)}
 .brand-mark svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round}
 main{padding:0}
-.screen-card,#survey,#settings,#profile,#unavailable{
+.screen-card,#survey,#profile,#unavailable{
  padding:clamp(14px,4.5vw,22px);border:1px solid var(--line);border-radius:24px;
  background:var(--surface);box-shadow:0 8px 24px var(--shadow)
 }
@@ -182,10 +182,11 @@ progress{margin-bottom:19px;height:6px}
 .admin-facts dt{color:var(--muted);font-size:.82rem}
 .admin-facts dd{margin:2px 0 0;font-variant-numeric:tabular-nums}
 #admin-note{margin:4px 0 16px}
-.logout{display:block;width:100%;margin-top:20px;color:#9d383d;background:#af424a14;border-color:#af424a4d}
+.logout{display:block;width:100%;color:#9d383d;background:#af424a14;border-color:#af424a4d}
 .logout:active{background:#af424a26}
 :root[data-style=night] .logout{color:#efacaf}
-#survey-profile{margin-top:14px}
+.settings-logout{margin-top:16px}
+#survey-settings{margin-top:14px}
 </style>
 </head>
 <body>
@@ -262,7 +263,7 @@ progress{margin-bottom:19px;height:6px}
         <button type="submit" id="next" class="primary" disabled>Далее</button>
       </div>
     </form>
-    <button type="button" id="survey-profile" class="outline">Профиль</button>
+    <button type="button" id="survey-settings" class="outline">Настройки</button>
   </section>
   <section id="home" aria-labelledby="home-title" hidden>
     <div class="result-hero">
@@ -293,26 +294,32 @@ progress{margin-bottom:19px;height:6px}
 
   </section>
   <section id="settings" aria-labelledby="settings-title" hidden>
-    <h1 id="settings-title" tabindex="-1">Настройки</h1>
-    <fieldset class="style-options">
-      <legend>Стили</legend>
-      <label class="option style-option">
-        <input type="radio" name="style" value="green" checked>
-        <span class="swatch swatch-green" aria-hidden="true"></span>
-        <span><strong>Зелёный</strong><small>Мягкие зелёные оттенки</small></span>
-      </label>
-      <label class="option style-option">
-        <input type="radio" name="style" value="lilac">
-        <span class="swatch swatch-lilac" aria-hidden="true"></span>
-        <span><strong>Сиреневый</strong><small>Светлые лавандовые оттенки</small></span>
-      </label>
-      <label class="option style-option">
-        <input type="radio" name="style" value="night">
-        <span class="swatch swatch-night" aria-hidden="true"></span>
-        <span><strong>Ночной</strong><small>Тёмное оформление</small></span>
-      </label>
-    </fieldset>
-    <p id="settings-message" role="status" hidden>Стиль применён, но его не удалось сохранить для следующего запуска.</p>
+    <div class="screen-card">
+      <h1 id="settings-title" tabindex="-1">Настройки</h1>
+      <fieldset id="settings-styles" class="style-options">
+        <legend>Стили</legend>
+        <label class="option style-option">
+          <input type="radio" name="style" value="green" checked>
+          <span class="swatch swatch-green" aria-hidden="true"></span>
+          <span><strong>Зелёный</strong><small>Мягкие зелёные оттенки</small></span>
+        </label>
+        <label class="option style-option">
+          <input type="radio" name="style" value="lilac">
+          <span class="swatch swatch-lilac" aria-hidden="true"></span>
+          <span><strong>Сиреневый</strong><small>Светлые лавандовые оттенки</small></span>
+        </label>
+        <label class="option style-option">
+          <input type="radio" name="style" value="night">
+          <span class="swatch swatch-night" aria-hidden="true"></span>
+          <span><strong>Ночной</strong><small>Тёмное оформление</small></span>
+        </label>
+      </fieldset>
+      <p id="settings-message" role="status" hidden>Стиль применён, но его не удалось сохранить для следующего запуска.</p>
+      <button type="button" id="settings-survey" class="outline" hidden>К опросу</button>
+    </div>
+    <div class="screen-card settings-logout">
+      <button type="button" id="logout" class="outline logout">Выйти</button>
+    </div>
   </section>
   <section id="unavailable" aria-labelledby="unavailable-title" hidden>
     <h1 id="unavailable-title" tabindex="-1">Сервер недоступен</h1>
@@ -322,12 +329,10 @@ progress{margin-bottom:19px;height:6px}
   <section id="profile" aria-labelledby="profile-title" hidden>
     <h1 id="profile-title" tabindex="-1">Профиль</h1>
     <p class="intro" id="profile-login"></p>
-    <section id="profile-history" aria-labelledby="history-title">
+    <section aria-labelledby="history-title">
       <h2 id="history-title">История настроения</h2>
       <ul class="history-list" id="history-list"></ul>
     </section>
-    <button type="button" id="profile-survey" class="outline" hidden>К опросу</button>
-    <button type="button" id="logout" class="outline logout">Выйти</button>
   </section>
 </main>
 <nav class="tabs" id="tabs" aria-label="Разделы приложения" hidden>
@@ -599,14 +604,8 @@ function applyStyle(style) {
 }
 
 function showProfile() {
-  if (!account) return;
+  if (!account || savedResult === null) return;
   byId('profile-login').textContent = account.login;
-  byId('profile-history').hidden = savedResult === null;
-  byId('profile-survey').hidden = savedResult !== null;
-  if (savedResult === null) {
-    showScreen('profile');
-    return;
-  }
   const rows = [savedResult].map(({date, score, note: savedNote}) => {
     const mood = moodFor(score);
     const row = document.createElement('li');
@@ -731,12 +730,16 @@ byId('logout').onclick = async () => {
 };
 
 byId('open-profile').onclick = () => { track('open_profile'); showProfile(); };
-byId('survey-profile').onclick = byId('open-profile').onclick;
-byId('profile-survey').onclick = () => openMain();
 byId('open-main').onclick = () => { track('open_home'); openMain(); };
 byId('open-settings').onclick = () => {
-  if (savedResult) { track('open_settings'); showScreen('settings'); }
+  if (!account) return;
+  byId('settings-styles').hidden = savedResult === null;
+  byId('settings-survey').hidden = savedResult !== null;
+  track('open_settings');
+  showScreen('settings');
 };
+byId('survey-settings').onclick = byId('open-settings').onclick;
+byId('settings-survey').onclick = () => openMain();
 byId('retry-storage').onclick = refreshSession;
 
 for (const input of styleInputs) {
