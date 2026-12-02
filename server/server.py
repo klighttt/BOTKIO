@@ -1,11 +1,13 @@
 import argparse
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
+from functools import partial
 import hashlib
 import hmac
 from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -14,6 +16,7 @@ from threading import Lock, BoundedSemaphore
 import time
 import unicodedata
 from urllib.parse import parse_qs, urlsplit
+import sqlserver
 
 ROOT = Path(__file__).resolve().parent
 PAGE = ROOT.parent / "app/src/main/assets/index.html"
@@ -141,7 +144,10 @@ def messages(db, user):
 def result(db, user, day=None):
     if day is None:
         row = db.execute(
-            "SELECT date,score,note FROM daily_results WHERE user_id=? ORDER BY date DESC LIMIT 1",
+            sqlserver.statement(
+                db, "SELECT date,score,note FROM daily_results WHERE user_id=? ORDER BY date DESC LIMIT 1",
+                "SELECT TOP (1) date,score,note FROM daily_results WHERE user_id=? ORDER BY date DESC",
+            ),
             (user,),
         ).fetchone()
     else:
@@ -172,10 +178,13 @@ def questions_for(day):
 def add_message(db, user, value, sender):
     if not value.strip():
         raise APIError(400, "Введите сообщение.")
-    cur = db.execute("INSERT INTO messages(user_id,text,sender,created_at) VALUES(?,?,?,?)",
-                     (user, value, sender, now()))
+    message_id = sqlserver.insert_identity(
+        db, "INSERT INTO messages(user_id,text,sender,created_at) VALUES(?,?,?,?)",
+        "INSERT INTO messages(user_id,text,sender,created_at) OUTPUT INSERTED.id VALUES(?,?,?,?)",
+        (user, value, sender, now()),
+    )
     return dict(db.execute("SELECT id,text,sender,created_at FROM messages WHERE id=?",
-                           (cur.lastrowid,)).fetchone())
+                           (message_id,)).fetchone())
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -203,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
             data = self.read_post() if method == "POST" else {}
             if method == "GET" and path == "/api/me":
                 data = {key: values[0] for key, values in parse_qs(request.query).items()}
-            with connection(self.server.db_path) as db:
+            with self.server.database() as db:
                 payload, cookie = self.route(db, method, path, data)
             self.json_response(200, payload, cookie)
         except APIError as error:
@@ -245,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
         user = db.execute(
             """SELECT u.id,u.login,
                       CASE WHEN u.style='night' THEN COALESCE(d.style,u.style) ELSE u.style END AS style,
-                      u.is_admin,a.user_id IS NOT NULL AS admin_open
+                      u.is_admin,CASE WHEN a.user_id IS NOT NULL THEN 1 ELSE 0 END AS admin_open
                FROM sessions s JOIN users u ON u.id=s.user_id
                LEFT JOIN user_dark_styles d ON d.user_id=u.id
                LEFT JOIN admin_unlocks a ON a.user_id=u.id
@@ -270,12 +279,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/register":
             encoded = password_hash(password)
             try:
-                cursor = db.execute(
+                user_id = sqlserver.insert_identity(
+                    db,
                     "INSERT INTO users(login,login_key,password_hash,created_at) VALUES(?,?,?,?)",
+                    "INSERT INTO users(login,login_key,password_hash,created_at) OUTPUT INSERTED.id VALUES(?,?,?,?)",
                     (login, key, encoded, now()))
-            except sqlite3.IntegrityError:
-                raise APIError(409, "Этот логин уже занят.")
-            user_id = cursor.lastrowid
+            except Exception as error:
+                if isinstance(error, sqlite3.IntegrityError) or sqlserver.duplicate_login(error):
+                    raise APIError(409, "Этот логин уже занят.") from error
+                raise
             audit(db, user_id, "register")
         else:
             row = db.execute("SELECT id,password_hash FROM users WHERE login_key=?", (key,)).fetchone()
@@ -334,11 +346,22 @@ class Handler(BaseHTTPRequestHandler):
             if type(elapsed) is not int or not 0 <= elapsed <= MAX_USAGE_INTERVAL_MS:
                 raise APIError(400, "Некорректный интервал активности.")
             current = time.time_ns() // 1_000_000
-            db.execute(
+            db.execute(sqlserver.statement(
+                db,
                 """INSERT INTO usage_time(user_id,total_ms,last_seen_ms) VALUES (?,0,?)
                    ON CONFLICT(user_id) DO UPDATE SET
                        total_ms=total_ms+min(?,max(0,excluded.last_seen_ms-last_seen_ms)),
                        last_seen_ms=max(last_seen_ms,excluded.last_seen_ms)""",
+                """DECLARE @user bigint = ?, @now bigint = ?, @elapsed bigint = ?;
+                   UPDATE usage_time WITH (UPDLOCK,HOLDLOCK)
+                   SET total_ms=total_ms+CASE
+                           WHEN @now<=last_seen_ms THEN 0
+                           WHEN @now-last_seen_ms<@elapsed THEN @now-last_seen_ms
+                           ELSE @elapsed END,
+                       last_seen_ms=CASE WHEN @now>last_seen_ms THEN @now ELSE last_seen_ms END
+                   WHERE user_id=@user;
+                   IF @@ROWCOUNT=0 INSERT INTO usage_time(user_id,total_ms,last_seen_ms) VALUES (@user,0,@now);""",
+                ),
                 (uid, current, elapsed),
             )
             return {"ok": True}, None
@@ -351,8 +374,14 @@ class Handler(BaseHTTPRequestHandler):
             questions = questions_for(survey_date(day))
             total = sum(4 - value if reverse else value for value, (_, reverse) in zip(values, questions))
             score = (84 + 18 * total) // 56
-            cur = db.execute(
+            cur = db.execute(sqlserver.statement(
+                db,
                 "INSERT INTO daily_results(user_id,date,score) VALUES(?,?,?) ON CONFLICT(user_id,date) DO NOTHING",
+                """INSERT INTO daily_results(user_id,date,score)
+                   SELECT v.user_id,v.date,v.score FROM (VALUES (?,?,?)) v(user_id,date,score)
+                   WHERE NOT EXISTS (SELECT 1 FROM daily_results WITH (UPDLOCK,HOLDLOCK)
+                                     WHERE user_id=v.user_id AND date=v.date)""",
+                ),
                 (uid, day, score),
             )
             if cur.rowcount:
@@ -377,11 +406,9 @@ class Handler(BaseHTTPRequestHandler):
             if style in DARK_VARIANTS:
                 # Keep the existing users.style constraint compatible with old databases.
                 db.execute("UPDATE users SET style='night' WHERE id=?", (uid,))
-                db.execute(
-                    """INSERT INTO user_dark_styles(user_id,style) VALUES (?,?)
-                       ON CONFLICT(user_id) DO UPDATE SET style=excluded.style""",
-                    (uid, style),
-                )
+                updated = db.execute("UPDATE user_dark_styles SET style=? WHERE user_id=?", (style, uid))
+                if not updated.rowcount:
+                    db.execute("INSERT INTO user_dark_styles(user_id,style) VALUES (?,?)", (uid, style))
             else:
                 db.execute("UPDATE users SET style=? WHERE id=?", (style, uid))
                 db.execute("DELETE FROM user_dark_styles WHERE user_id=?", (uid,))
@@ -396,8 +423,12 @@ class Handler(BaseHTTPRequestHandler):
                     audit(db, uid, "admin_denied")
                     db.commit()
                     raise APIError(403, "У аккаунта нет прав администратора.")
-                unlocked = db.execute(
-                    "INSERT INTO admin_unlocks(user_id) VALUES (?) ON CONFLICT DO NOTHING", (uid,),
+                unlocked = db.execute(sqlserver.statement(
+                    db, "INSERT INTO admin_unlocks(user_id) VALUES (?) ON CONFLICT DO NOTHING",
+                    """INSERT INTO admin_unlocks(user_id)
+                       SELECT u.id FROM users u WHERE u.id=? AND u.is_admin=1
+                         AND NOT EXISTS (SELECT 1 FROM admin_unlocks WITH (UPDLOCK,HOLDLOCK) WHERE user_id=u.id)""",
+                    ), (uid,),
                 )
                 if unlocked.rowcount:
                     audit(db, uid, "admin_open")
@@ -495,18 +526,27 @@ def grant_existing_klight(db):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--db", type=Path, default=ROOT / "mood.sqlite3")
+    parser.add_argument("--db", type=Path, help="Путь к SQLite, даже если настроен SQL Server.")
     parser.add_argument("--port", type=int, default=8080)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--grant-admin", metavar="LOGIN")
     action.add_argument("--revoke-admin", metavar="LOGIN")
     parser.add_argument("--https-origin", help="Публичный HTTPS-адрес за обратным прокси")
     args = parser.parse_args()
-    args.db.parent.mkdir(parents=True, exist_ok=True)
-    with connection(args.db) as db:
-        db.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
-        migrate_daily_results(db)
-        migrate_admin_unlocks(db)
+    sqlserver_dsn = os.environ.get("BOTKIO_SQLSERVER") if args.db is None else None
+    if sqlserver_dsn:
+        database = partial(sqlserver.connection, sqlserver_dsn)
+    else:
+        db_path = args.db or ROOT / "mood.sqlite3"
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        database = partial(connection, db_path)
+    with database() as db:
+        if sqlserver_dsn:
+            db.execute("SELECT TOP (1) name FROM dbo.applied_migrations").fetchone()
+        else:
+            db.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
+            migrate_daily_results(db)
+            migrate_admin_unlocks(db)
         if args.grant_admin is not None or args.revoke_admin is not None:
             value = args.grant_admin if args.grant_admin is not None else args.revoke_admin
             try:
@@ -514,7 +554,10 @@ def main():
             except APIError as error:
                 parser.error(error.message)
             admin = int(args.grant_admin is not None)
-            row = db.execute("UPDATE users SET is_admin=? WHERE login_key=? RETURNING id", (admin, key)).fetchone()
+            row = db.execute(sqlserver.statement(
+                db, "UPDATE users SET is_admin=? WHERE login_key=? RETURNING id",
+                "UPDATE users SET is_admin=? OUTPUT INSERTED.id WHERE login_key=?",
+                ), (admin, key)).fetchone()
             if row is None:
                 parser.error("Сначала зарегистрируйте этот логин.")
             db.execute("UPDATE sessions SET admin_open=0 WHERE user_id=?", (row["id"],))
@@ -522,7 +565,8 @@ def main():
             audit(db, row["id"], "admin_granted" if admin else "admin_revoked")
             print("Роль обновлена.")
             return
-        grant_existing_klight(db)
+        if not sqlserver_dsn:
+            grant_existing_klight(db)
     origins = {f"http://{host}:{args.port}" for host in ("127.0.0.1", "localhost", "10.0.2.2")}
     if args.https_origin:
         origin = urlsplit(args.https_origin)
@@ -530,7 +574,7 @@ def main():
             parser.error("--https-origin должен содержать только HTTPS-адрес")
         origins.add(f"https://{origin.netloc}")
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
-        server.db_path = args.db
+        server.database = database
         server.origins = origins
         server.hosts = {urlsplit(origin).netloc for origin in origins}
         server.secure = bool(args.https_origin)
