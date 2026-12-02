@@ -22,7 +22,8 @@ LIFETIME = 30 * 24 * 3600
 MAX_BODY = 32768
 MAX_USAGE_INTERVAL_MS = 15000
 BASE_STYLES = {"green", "lilac", "night"}
-DARK_VARIANTS = {"oled", "slate", "forest", "plum", "wine", "deep", "cobalt", "copper", "terminal"}
+DARK_VARIANTS = {"oled", "slate"}
+AVAILABLE_STYLES = BASE_STYLES | DARK_VARIANTS
 KDF_SLOTS = BoundedSemaphore(2)
 ATTEMPTS = {}
 ATTEMPT_LOCK = Lock()
@@ -254,7 +255,8 @@ class Handler(BaseHTTPRequestHandler):
         uid = user["id"]
         can_admin = bool(user["is_admin"] and user["admin_open"])
         if method == "GET" and path == "/api/me":
-            return {"user": {"id": uid, "login": user["login"], "style": user["style"],
+            style = user["style"] if user["style"] in AVAILABLE_STYLES else "night"
+            return {"user": {"id": uid, "login": user["login"], "style": style,
                              "admin": can_admin}, "result": result(db, uid)}, None
         if method == "POST" and path == "/api/logout":
             db.execute("DELETE FROM sessions WHERE token_hash=?", (digest,))
@@ -306,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
             return {"result": result(db, uid)}, None
         if method == "POST" and path == "/api/style":
             style = field(data, "style", 10)
-            if style not in BASE_STYLES and style not in DARK_VARIANTS:
+            if style not in AVAILABLE_STYLES:
                 raise APIError(400, "Неизвестный стиль.")
             if style in DARK_VARIANTS:
                 # Keep the existing users.style constraint compatible with old databases.

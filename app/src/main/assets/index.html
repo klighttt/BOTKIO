@@ -12,13 +12,6 @@
 :root {
   color-scheme:light;
   --font:system-ui,-apple-system,sans-serif;
-  --background:#edf1eb;--surface:#fffefa;--ink:#172a23;--muted:#4e6258;
-  --accent:#215a43;--on-accent:#fff;--active:#164430;--line:#cbd8cf;
-  --pale:#f1f5ee;--selected:#deece1;--selected-border:#558468;--ring:#b9d1c1;
-  --focus:#81530e;--glass:#fffef0ed;--shadow:#162d241c;
-  --danger:#983841;--danger-bg:#faeeed;--danger-border:#dfb7ba;--danger-hover:#f6e2e1;
-  --swatch-green:#215a43;--swatch-green-light:#deece1;
-  --swatch-lilac:#62468a;--swatch-lilac-light:#ebe0f5;
   --lilac-background:#f0ebf6;
   --lilac-surface:#fffbff;
   --lilac-ink:#2a2037;
@@ -34,14 +27,20 @@
   --lilac-glass:#fffbfff0;
   --lilac-shadow:#2e1c421c;
   --dark-shadow:#08090b73;
-  --editorial-font:Georgia,serif;
-  --terminal-font:ui-monospace,monospace;
   --night-danger:#f2afb3;
   --night-danger-bg:#3a2a34;
   --night-danger-border:#79515b;
   --night-danger-hover:#4a323c;
 }
-:root[data-style=lilac] {
+:root,[data-theme=green],[data-theme=lilac]{
+  color-scheme:light;
+  --background:#edf1eb;--surface:#fffefa;--ink:#172a23;--muted:#4e6258;
+  --accent:#215a43;--on-accent:#fff;--active:#164430;--line:#cbd8cf;
+  --pale:#f1f5ee;--selected:#deece1;--selected-border:#558468;--ring:#b9d1c1;
+  --focus:#81530e;--glass:#fffef0ed;--shadow:#162d241c;
+  --danger:#983841;--danger-bg:#faeeed;--danger-border:#dfb7ba;--danger-hover:#f6e2e1;
+}
+:root[data-style=lilac],[data-theme=lilac] {
   --background:var(--lilac-background);--surface:var(--lilac-surface);--ink:var(--lilac-ink);--muted:var(--lilac-muted);
   --accent:var(--lilac-accent);--active:var(--lilac-active);--line:var(--lilac-line);
   --pale:var(--lilac-pale);--selected:var(--lilac-selected);--selected-border:var(--lilac-selected-border);--ring:var(--lilac-ring);
@@ -70,48 +69,6 @@
   --accent:#b4cce7;--on-accent:#142437;--active:#d1e2f5;--line:#43536a;
   --pale:#293646;--selected:#304356;--selected-border:#819bb9;--ring:#586f89;
   --result:#283949;
-}
-[data-theme="forest"]{
-  --background:#101a15;--surface:#19271f;--ink:#e5f3e8;--muted:#aec7b7;
-  --accent:#a6d7b1;--on-accent:#102116;--active:#c2e8c9;--line:#3b5648;
-  --pale:#24362a;--selected:#2a4435;--selected-border:#78a586;--ring:#4e715b;
-  --result:#203629;
-}
-[data-theme="plum"]{
-  --background:#1d1521;--surface:#2a2030;--ink:#f5eaf5;--muted:#cbb9cf;
-  --accent:#e3b9dd;--on-accent:#2c1a2e;--active:#f0d1ed;--line:#55405c;
-  --pale:#372a3e;--selected:#47324a;--selected-border:#b78bae;--ring:#705375;
-  --result:#422f43;
-}
-[data-theme="wine"]{
-  --background:#211519;--surface:#302024;--ink:#f8ecec;--muted:#d3b9c0;
-  --accent:#f1acba;--on-accent:#351d25;--active:#f8cbd3;--line:#5d3c47;
-  --pale:#3c292f;--selected:#512e3a;--selected-border:#c27c92;--ring:#7e4f60;
-  --result:#432833;
-}
-[data-theme="deep"]{
-  --background:#0e1b21;--surface:#15282f;--ink:#e1f4f5;--muted:#a8c9ce;
-  --accent:#8cdedc;--on-accent:#092529;--active:#b3f1ed;--line:#345862;
-  --pale:#1d3740;--selected:#23454c;--selected-border:#72aeb0;--ring:#4b737b;
-  --result:#1c3c45;
-}
-[data-theme="cobalt"]{
-  --background:#10182c;--surface:#192441;--ink:#eaf0ff;--muted:#aebee2;
-  --accent:#aac0ff;--on-accent:#132047;--active:#c5d4ff;--line:#3e5080;
-  --pale:#243255;--selected:#2d416c;--selected-border:#849dda;--ring:#51699a;
-  --result:#213762;
-}
-[data-theme="copper"]{
-  --background:#221915;--surface:#30241e;--ink:#f7eee8;--muted:#d1bcad;
-  --accent:#f0b69d;--on-accent:#322016;--active:#f9d0bc;--line:#62483d;
-  --pale:#3e2e26;--selected:#54392d;--selected-border:#c48970;--ring:#805b48;
-  --result:#473126;
-}
-[data-theme="terminal"]{
-  --background:#101a12;--surface:#19251a;--ink:#eaf5e8;--muted:#adc8ad;
-  --accent:#b4ee90;--on-accent:#1c2a15;--active:#d0f6b6;--line:#415d44;
-  --pale:#243126;--selected:#304b2c;--selected-border:#80b477;--ring:#4e714c;
-  --result:#223522;
 }
 *{box-sizing:border-box}
 html,body{overflow-x:clip}
@@ -163,12 +120,6 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
 .option input{width:17px;height:17px;margin:0;accent-color:var(--accent);flex:none}
 .actions{display:flex;gap:8px}
 #survey-settings{margin-top:12px}
-.style-option{display:grid;grid-template-columns:auto 34px minmax(0,1fr)}
-.style-option strong,.style-option small{display:block}
-.style-option small{color:var(--muted)}
-.swatch{width:30px;height:24px;border-radius:5px;border:1px solid var(--line)}
-.swatch-green{background:linear-gradient(90deg,var(--swatch-green-light) 50%,var(--swatch-green) 50%)}
-.swatch-lilac{background:linear-gradient(90deg,var(--swatch-lilac-light) 50%,var(--swatch-lilac) 50%)}
 .settings-logout{margin-top:16px}
 .logout{display:block;width:100%;color:var(--danger);background:var(--danger-bg);border-color:var(--danger-border)}
 .logout:hover:not(:disabled),.logout:active{background:var(--danger-hover)}
@@ -247,22 +198,7 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
 [data-theme=night] #home .result-hero{border-inline-start:3px solid var(--accent)}
 [data-theme=oled] :is(#home .result-hero,.advice-block,.note,.tabs){border-radius:8px}
 [data-theme=slate] #home .result-hero{border-top:3px solid var(--accent)}
-[data-theme=forest] .mood-orbit{background:var(--surface);border-radius:50%}
-[data-theme=forest] .advice-block,
-[data-theme=copper] .advice-block{padding:8px 4px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
-[data-theme=plum] #home-title,
-[data-theme=wine] #home-title,
-[data-theme=copper] #home-title{font-family:var(--editorial-font);font-weight:400;letter-spacing:0}
-[data-theme=plum] #home .result-hero{border-radius:28px 28px 12px 12px}
-[data-theme=wine] #home .result-hero{border-bottom:3px solid var(--accent);grid-template-areas:"heading heading" "date date" "orbit score" "orbit mood";grid-template-columns:var(--orbit-size) minmax(0,1fr)}
-[data-theme=deep] #home .result-hero{border-radius:16px 36px 36px 16px}
-[data-theme=deep] .mood-orbit svg{stroke-width:6}
-[data-theme=cobalt] #home .result-hero{border-color:var(--selected-border)}
-[data-theme=cobalt] .tabs [aria-current=page]{box-shadow:none;background:var(--accent);color:var(--on-accent)}
-[data-theme=copper] #home .result-hero{border-inline-end:3px solid var(--accent)}
-[data-theme=terminal] #home .result-hero{border-style:dashed;border-radius:4px}
-[data-theme=terminal] :is(.score,.meta,.result-date,.history-score){font-family:var(--terminal-font);letter-spacing:0}
-.dark-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.theme-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .theme-choice{
   min-width:0;display:grid;grid-template-columns:17px minmax(0,1fr);align-items:center;
   gap:4px 6px;padding:8px;border:1px solid var(--line);border-radius:12px;
@@ -278,6 +214,14 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
 .theme-preview::before,.theme-preview::after{content:"";height:4px;border-radius:2px;background:var(--accent)}
 .theme-preview::before{width:40%}
 .theme-preview::after{width:76%;background:var(--ring)}
+#home .result-hero{position:relative;isolation:isolate}
+.mood-decoration{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
+.mood-decoration span{position:absolute;opacity:.13;filter:grayscale(.55);font-size:clamp(20px,7vw,34px);line-height:1}
+.mood-decoration span:nth-child(1){inset-block-start:13%;inset-inline-end:7%;transform:rotate(12deg)}
+.mood-decoration span:nth-child(2){inset-block-start:27%;inset-inline-end:24%;transform:rotate(-16deg)}
+.mood-decoration span:nth-child(3){inset-block-start:51%;inset-inline-start:46%;transform:rotate(10deg)}
+.mood-decoration span:nth-child(4){inset-block-end:6%;inset-inline-start:56%;transform:rotate(-14deg)}
+.mood-decoration span:nth-child(5){inset-block-end:9%;inset-inline-end:4%;transform:rotate(7deg)}
 </style>
 </head>
 <body>
@@ -359,6 +303,9 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
   </section>
   <section id="home" aria-labelledby="home-title" hidden>
     <div class="result-hero">
+      <div class="mood-decoration" aria-hidden="true">
+        <span>🐱</span><span>🍓</span><span>🍵</span><span>🌿</span><span>✨</span>
+      </div>
       <h1 id="home-title" tabindex="-1">Твоё настроение</h1>
       <time class="result-date" id="result-date"></time>
       <div class="mood-orbit" aria-hidden="true">
@@ -389,20 +336,20 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
     <div class="screen-card">
       <h1 id="settings-title" tabindex="-1">Настройки</h1>
       <div id="settings-styles">
-        <fieldset class="style-options">
+        <fieldset class="theme-options">
           <legend>Светлые</legend>
-          <label class="option style-option">
+          <label class="theme-choice" data-theme="green">
+            <span class="theme-preview" aria-hidden="true"></span>
             <input type="radio" name="style" value="green" checked>
-            <span class="swatch swatch-green" aria-hidden="true"></span>
-            <span><strong>Зелёный</strong><small>Мягкие зелёные оттенки</small></span>
+            <span>Зелёный</span>
           </label>
-          <label class="option style-option">
+          <label class="theme-choice" data-theme="lilac">
+            <span class="theme-preview" aria-hidden="true"></span>
             <input type="radio" name="style" value="lilac">
-            <span class="swatch swatch-lilac" aria-hidden="true"></span>
-            <span><strong>Сиреневый</strong><small>Светлые лавандовые оттенки</small></span>
+            <span>Сиреневый</span>
           </label>
         </fieldset>
-        <fieldset class="dark-options">
+        <fieldset class="theme-options">
           <legend>Тёмные</legend>
           <label class="theme-choice" data-theme="night" data-dark>
             <span class="theme-preview" aria-hidden="true"></span>
@@ -418,41 +365,6 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
             <span class="theme-preview" aria-hidden="true"></span>
             <input type="radio" name="style" value="slate">
             <span>Сланец</span>
-          </label>
-          <label class="theme-choice" data-theme="forest" data-dark>
-            <span class="theme-preview" aria-hidden="true"></span>
-            <input type="radio" name="style" value="forest">
-            <span>Хвоя</span>
-          </label>
-          <label class="theme-choice" data-theme="plum" data-dark>
-            <span class="theme-preview" aria-hidden="true"></span>
-            <input type="radio" name="style" value="plum">
-            <span>Слива</span>
-          </label>
-          <label class="theme-choice" data-theme="wine" data-dark>
-            <span class="theme-preview" aria-hidden="true"></span>
-            <input type="radio" name="style" value="wine">
-            <span>Бордо</span>
-          </label>
-          <label class="theme-choice" data-theme="deep" data-dark>
-            <span class="theme-preview" aria-hidden="true"></span>
-            <input type="radio" name="style" value="deep">
-            <span>Глубина</span>
-          </label>
-          <label class="theme-choice" data-theme="cobalt" data-dark>
-            <span class="theme-preview" aria-hidden="true"></span>
-            <input type="radio" name="style" value="cobalt">
-            <span>Кобальт</span>
-          </label>
-          <label class="theme-choice" data-theme="copper" data-dark>
-            <span class="theme-preview" aria-hidden="true"></span>
-            <input type="radio" name="style" value="copper">
-            <span>Медь</span>
-          </label>
-          <label class="theme-choice" data-theme="terminal" data-dark>
-            <span class="theme-preview" aria-hidden="true"></span>
-            <input type="radio" name="style" value="terminal">
-            <span>Терминал</span>
           </label>
         </fieldset>
       </div>
