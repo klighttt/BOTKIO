@@ -163,7 +163,7 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
 .admin-facts div{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid var(--line)}
 .admin-facts dt{font-size:.82rem}
 .admin-facts dd{font-variant-numeric:tabular-nums}
-#admin-mood{--orbit-size:74px;padding:16px 0;background:none;border:0;border-block:1px solid var(--line);border-radius:0}
+#admin-mood{--orbit-size:74px;padding:16px 0;background:none;border:0;border-block-end:1px solid var(--line);border-radius:0}
 #admin-mood .score{font-size:2.5rem}
 #admin-mood .face{font-size:1.95rem}
 #admin-note{margin:4px 0 16px}
@@ -394,14 +394,14 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg>
     Главная
   </button>
-  <button type="button" id="open-settings" aria-controls="settings">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h11m4 0h1"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
-    Настройки
-  </button>
-  <button type="button" id="open-admin" aria-controls="admin" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4 2.5 7 7 10 4.5-3 7-6 7-10V6zM9 12l2 2 4-4"/></svg>Админ</button>
   <button type="button" id="open-profile" aria-controls="profile">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg>
     Профиль
+  </button>
+  <button type="button" id="open-admin" aria-controls="admin" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4 2.5 7 7 10 4.5-3 7-6 7-10V6zM9 12l2 2 4-4"/></svg>Админ</button>
+  <button type="button" id="open-settings" aria-controls="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h11m4 0h1"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+    Настройки
   </button>
   <button type="button" id="open-support" aria-controls="support">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4zM8 9h8m-8 4h5"/></svg>

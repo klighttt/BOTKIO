@@ -245,9 +245,10 @@ class Handler(BaseHTTPRequestHandler):
         user = db.execute(
             """SELECT u.id,u.login,
                       CASE WHEN u.style='night' THEN COALESCE(d.style,u.style) ELSE u.style END AS style,
-                      u.is_admin,s.admin_open
+                      u.is_admin,a.user_id IS NOT NULL AS admin_open
                FROM sessions s JOIN users u ON u.id=s.user_id
                LEFT JOIN user_dark_styles d ON d.user_id=u.id
+               LEFT JOIN admin_unlocks a ON a.user_id=u.id
                WHERE s.token_hash=? AND s.expires>?""",
             (digest, int(time.time()))).fetchone()
         return user, digest
@@ -395,8 +396,11 @@ class Handler(BaseHTTPRequestHandler):
                     audit(db, uid, "admin_denied")
                     db.commit()
                     raise APIError(403, "У аккаунта нет прав администратора.")
-                db.execute("UPDATE sessions SET admin_open=1 WHERE token_hash=?", (digest,))
-                audit(db, uid, "admin_open")
+                unlocked = db.execute(
+                    "INSERT INTO admin_unlocks(user_id) VALUES (?) ON CONFLICT DO NOTHING", (uid,),
+                )
+                if unlocked.rowcount:
+                    audit(db, uid, "admin_open")
                 return {"admin": True}, None
             item = add_message(db, uid, value, "user")
             audit(db, uid, "send_message")
@@ -454,6 +458,22 @@ def migrate_daily_results(db):
         )
 
 
+def migrate_admin_unlocks(db):
+    migration = db.execute(
+        "INSERT INTO applied_migrations(name) VALUES ('admin_unlocks') ON CONFLICT DO NOTHING RETURNING name",
+    ).fetchone()
+    if migration is not None:
+        db.execute(
+            """INSERT INTO admin_unlocks(user_id)
+               SELECT u.id FROM users u WHERE u.is_admin=1 AND (
+                   SELECT action FROM activity
+                   WHERE user_id=u.id AND action IN ('admin_open','admin_granted','admin_revoked')
+                   ORDER BY id DESC LIMIT 1
+               )='admin_open'
+               ON CONFLICT DO NOTHING"""
+        )
+
+
 def grant_existing_klight(db):
     migration = db.execute(
         "INSERT INTO applied_migrations(name) VALUES (?) ON CONFLICT DO NOTHING RETURNING name",
@@ -486,6 +506,7 @@ def main():
     with connection(args.db) as db:
         db.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
         migrate_daily_results(db)
+        migrate_admin_unlocks(db)
         if args.grant_admin is not None or args.revoke_admin is not None:
             value = args.grant_admin if args.grant_admin is not None else args.revoke_admin
             try:
@@ -497,6 +518,7 @@ def main():
             if row is None:
                 parser.error("Сначала зарегистрируйте этот логин.")
             db.execute("UPDATE sessions SET admin_open=0 WHERE user_id=?", (row["id"],))
+            db.execute("DELETE FROM admin_unlocks WHERE user_id=?", (row["id"],))
             audit(db, row["id"], "admin_granted" if admin else "admin_revoked")
             print("Роль обновлена.")
             return
