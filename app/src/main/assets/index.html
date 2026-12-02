@@ -19,7 +19,7 @@
   --danger:#983841;--danger-bg:#faeeed;--danger-border:#dfb7ba;--danger-hover:#f6e2e1;
   --swatch-green:#215a43;--swatch-green-light:#deece1;
   --swatch-lilac:#62468a;--swatch-lilac-light:#ebe0f5;
-  --swatch-night:#1e2b37;--swatch-night-light:#aad9bf;
+  --swatch-night:var(--night-surface);--swatch-night-light:var(--night-accent);
   --lilac-background:#f0ebf6;
   --lilac-surface:#fffbff;
   --lilac-ink:#2a2037;
@@ -34,21 +34,23 @@
   --lilac-focus:#743991;
   --lilac-glass:#fffbfff0;
   --lilac-shadow:#2e1c421c;
-  --night-background:#141c25;
-  --night-surface:#1e2b37;
-  --night-ink:#f2f5f7;
-  --night-muted:#bac9d3;
-  --night-accent:#aad9bf;
-  --night-on-accent:#172d24;
-  --night-active:#c2ead5;
-  --night-line:#415263;
-  --night-pale:#253541;
-  --night-selected:#2e4946;
-  --night-selected-border:#84bca0;
-  --night-ring:#526e70;
-  --night-focus:#f1c47e;
-  --night-glass:#1e2b37ed;
-  --night-shadow:#080f174d;
+  --night-background:#151714;
+  --night-surface:#1e211c;
+  --night-ink:#f0ede3;
+  --night-muted:#b8baac;
+  --night-accent:#dfc58e;
+  --night-on-accent:#272014;
+  --night-active:#eddaad;
+  --night-line:#3e4138;
+  --night-pale:#272b24;
+  --night-selected:#343a2d;
+  --night-selected-border:#9c906e;
+  --night-ring:#525b46;
+  --night-focus:#f1d8a4;
+  --night-glass:#1e211cf5;
+  --night-shadow:#0a0b0866;
+  --night-result:#272e23;
+  --night-display:Georgia,serif;
   --night-danger:#f2afb3;
   --night-danger-bg:#3a2a34;
   --night-danger-border:#79515b;
@@ -196,6 +198,18 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
   .result-hero{--orbit-size:74px}
 }
 .message-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px}
+:root[data-style=night] #home .result-hero{
+  background:var(--night-result);border-radius:16px;border-inline-start:3px solid var(--accent);
+}
+:root[data-style=night] #home-title{
+  font-family:var(--night-display);font-weight:400;letter-spacing:0;
+}
+:root[data-style=night] #home .score{color:var(--accent)}
+:root[data-style=night] .advice-block{
+  padding:8px 4px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;
+}
+:root[data-style=night] .note summary::marker{color:var(--accent)}
+:root[data-style=night] .tabs [aria-current=page]{box-shadow:inset 0 2px var(--accent)}
 </style>
 </head>
 <body>
@@ -293,7 +307,7 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
     <div class="screen-card note">
       <details>
         <summary>Личная заметка</summary>
-        <p>Что повлияло на твоё настроение? Сохранённая заметка доступна тебе и администратору.</p>
+        <p>Что повлияло на твоё настроение?</p>
         <form id="note-form">
           <textarea id="note" aria-label="Личная заметка" maxlength="500" rows="3" placeholder="Например, удалось закончить важное дело"></textarea>
           <button class="primary" type="submit">Сохранить заметку</button>
