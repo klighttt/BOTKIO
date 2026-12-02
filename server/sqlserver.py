@@ -22,9 +22,12 @@ class SqlServerConnection:
     def execute(self, statement, params=()):
         with closing(self.connection.cursor()) as cursor:
             cursor.execute(statement, params)
+            rowcount = cursor.rowcount
             columns = [column[0] for column in cursor.description] if cursor.description else []
             rows = [dict(zip(columns, row)) for row in cursor] if columns else []
-            return SqlServerResult(rows, cursor.rowcount)
+            while cursor.nextset():
+                pass
+            return SqlServerResult(rows, rowcount)
 
     def commit(self):
         self.connection.commit()
@@ -35,7 +38,14 @@ def connect(connection_string):
         import pyodbc
     except ImportError as error:
         raise RuntimeError("Установите pyodbc для подключения к SQL Server.") from error
-    return pyodbc.connect(connection_string, timeout=10, autocommit=False)
+    raw = pyodbc.connect(connection_string, timeout=10, autocommit=False)
+    try:
+        with closing(raw.cursor()) as cursor:
+            cursor.execute("SET NOCOUNT OFF")
+    except BaseException:
+        raw.close()
+        raise
+    return raw
 
 
 @contextmanager
@@ -70,3 +80,5 @@ def duplicate_login(error):
 def create_schema(cursor):
     sql = Path(__file__).with_name("schema_sqlserver.sql").read_text(encoding="utf-8")
     cursor.execute(sql)
+    while cursor.nextset():
+        pass
