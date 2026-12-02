@@ -19,7 +19,6 @@
   --danger:#983841;--danger-bg:#faeeed;--danger-border:#dfb7ba;--danger-hover:#f6e2e1;
   --swatch-green:#215a43;--swatch-green-light:#deece1;
   --swatch-lilac:#62468a;--swatch-lilac-light:#ebe0f5;
-  --swatch-night:var(--night-surface);--swatch-night-light:var(--night-accent);
   --lilac-background:#f0ebf6;
   --lilac-surface:#fffbff;
   --lilac-ink:#2a2037;
@@ -34,23 +33,9 @@
   --lilac-focus:#743991;
   --lilac-glass:#fffbfff0;
   --lilac-shadow:#2e1c421c;
-  --night-background:#151714;
-  --night-surface:#1e211c;
-  --night-ink:#f0ede3;
-  --night-muted:#b8baac;
-  --night-accent:#dfc58e;
-  --night-on-accent:#272014;
-  --night-active:#eddaad;
-  --night-line:#3e4138;
-  --night-pale:#272b24;
-  --night-selected:#343a2d;
-  --night-selected-border:#9c906e;
-  --night-ring:#525b46;
-  --night-focus:#f1d8a4;
-  --night-glass:#1e211cf5;
-  --night-shadow:#0a0b0866;
-  --night-result:#272e23;
-  --night-display:Georgia,serif;
+  --dark-shadow:#08090b73;
+  --editorial-font:Georgia,serif;
+  --terminal-font:ui-monospace,monospace;
   --night-danger:#f2afb3;
   --night-danger-bg:#3a2a34;
   --night-danger-border:#79515b;
@@ -62,13 +47,71 @@
   --pale:var(--lilac-pale);--selected:var(--lilac-selected);--selected-border:var(--lilac-selected-border);--ring:var(--lilac-ring);
   --focus:var(--lilac-focus);--glass:var(--lilac-glass);--shadow:var(--lilac-shadow);
 }
-:root[data-style=night] {
+[data-dark] {
   color-scheme:dark;
-  --background:var(--night-background);--surface:var(--night-surface);--ink:var(--night-ink);--muted:var(--night-muted);
-  --accent:var(--night-accent);--on-accent:var(--night-on-accent);--active:var(--night-active);--line:var(--night-line);
-  --pale:var(--night-pale);--selected:var(--night-selected);--selected-border:var(--night-selected-border);--ring:var(--night-ring);
-  --focus:var(--night-focus);--glass:var(--night-glass);--shadow:var(--night-shadow);
-  --danger:var(--night-danger);--danger-bg:var(--night-danger-bg);--danger-border:var(--night-danger-border);--danger-hover:var(--night-danger-hover);
+  --focus:var(--accent);--glass:var(--surface);--shadow:var(--dark-shadow);
+  --danger:var(--night-danger);--danger-bg:var(--night-danger-bg);
+  --danger-border:var(--night-danger-border);--danger-hover:var(--night-danger-hover);
+}
+[data-theme="night"]{
+  --background:#151619;--surface:#202126;--ink:#f0f1f3;--muted:#bbbcc3;
+  --accent:#dedfe6;--on-accent:#1d1e23;--active:#f0f1f5;--line:#474952;
+  --pale:#292b31;--selected:#33353e;--selected-border:#878a98;--ring:#585b66;
+  --result:#272930;
+}
+[data-theme="oled"]{
+  --background:#000000;--surface:#111111;--ink:#f7f7f7;--muted:#bcbcbc;
+  --accent:#f4f4f4;--on-accent:#141414;--active:#ffffff;--line:#454545;
+  --pale:#1c1c1c;--selected:#272727;--selected-border:#8d8d8d;--ring:#555555;
+  --result:#111111;
+}
+[data-theme="slate"]{
+  --background:#171e27;--surface:#202a36;--ink:#eaf1f8;--muted:#b5c6d9;
+  --accent:#b4cce7;--on-accent:#142437;--active:#d1e2f5;--line:#43536a;
+  --pale:#293646;--selected:#304356;--selected-border:#819bb9;--ring:#586f89;
+  --result:#283949;
+}
+[data-theme="forest"]{
+  --background:#101a15;--surface:#19271f;--ink:#e5f3e8;--muted:#aec7b7;
+  --accent:#a6d7b1;--on-accent:#102116;--active:#c2e8c9;--line:#3b5648;
+  --pale:#24362a;--selected:#2a4435;--selected-border:#78a586;--ring:#4e715b;
+  --result:#203629;
+}
+[data-theme="plum"]{
+  --background:#1d1521;--surface:#2a2030;--ink:#f5eaf5;--muted:#cbb9cf;
+  --accent:#e3b9dd;--on-accent:#2c1a2e;--active:#f0d1ed;--line:#55405c;
+  --pale:#372a3e;--selected:#47324a;--selected-border:#b78bae;--ring:#705375;
+  --result:#422f43;
+}
+[data-theme="wine"]{
+  --background:#211519;--surface:#302024;--ink:#f8ecec;--muted:#d3b9c0;
+  --accent:#f1acba;--on-accent:#351d25;--active:#f8cbd3;--line:#5d3c47;
+  --pale:#3c292f;--selected:#512e3a;--selected-border:#c27c92;--ring:#7e4f60;
+  --result:#432833;
+}
+[data-theme="deep"]{
+  --background:#0e1b21;--surface:#15282f;--ink:#e1f4f5;--muted:#a8c9ce;
+  --accent:#8cdedc;--on-accent:#092529;--active:#b3f1ed;--line:#345862;
+  --pale:#1d3740;--selected:#23454c;--selected-border:#72aeb0;--ring:#4b737b;
+  --result:#1c3c45;
+}
+[data-theme="cobalt"]{
+  --background:#10182c;--surface:#192441;--ink:#eaf0ff;--muted:#aebee2;
+  --accent:#aac0ff;--on-accent:#132047;--active:#c5d4ff;--line:#3e5080;
+  --pale:#243255;--selected:#2d416c;--selected-border:#849dda;--ring:#51699a;
+  --result:#213762;
+}
+[data-theme="copper"]{
+  --background:#221915;--surface:#30241e;--ink:#f7eee8;--muted:#d1bcad;
+  --accent:#f0b69d;--on-accent:#322016;--active:#f9d0bc;--line:#62483d;
+  --pale:#3e2e26;--selected:#54392d;--selected-border:#c48970;--ring:#805b48;
+  --result:#473126;
+}
+[data-theme="terminal"]{
+  --background:#101a12;--surface:#19251a;--ink:#eaf5e8;--muted:#adc8ad;
+  --accent:#b4ee90;--on-accent:#1c2a15;--active:#d0f6b6;--line:#415d44;
+  --pale:#243126;--selected:#304b2c;--selected-border:#80b477;--ring:#4e714c;
+  --result:#223522;
 }
 *{box-sizing:border-box}
 html,body{overflow-x:clip}
@@ -126,7 +169,6 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
 .swatch{width:30px;height:24px;border-radius:5px;border:1px solid var(--line)}
 .swatch-green{background:linear-gradient(90deg,var(--swatch-green-light) 50%,var(--swatch-green) 50%)}
 .swatch-lilac{background:linear-gradient(90deg,var(--swatch-lilac-light) 50%,var(--swatch-lilac) 50%)}
-.swatch-night{background:linear-gradient(90deg,var(--swatch-night) 50%,var(--swatch-night-light) 50%)}
 .settings-logout{margin-top:16px}
 .logout{display:block;width:100%;color:var(--danger);background:var(--danger-bg);border-color:var(--danger-border)}
 .logout:hover:not(:disabled),.logout:active{background:var(--danger-hover)}
@@ -198,18 +240,44 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
   .result-hero{--orbit-size:74px}
 }
 .message-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px}
-:root[data-style=night] #home .result-hero{
-  background:var(--night-result);border-radius:16px;border-inline-start:3px solid var(--accent);
+[data-dark] #home .result-hero{background:var(--result);border-radius:16px}
+[data-dark] #home .score{color:var(--accent)}
+[data-dark] .note summary::marker{color:var(--accent)}
+[data-dark] .tabs [aria-current=page]{box-shadow:inset 0 2px var(--accent)}
+[data-theme=night] #home .result-hero{border-inline-start:3px solid var(--accent)}
+[data-theme=oled] :is(#home .result-hero,.advice-block,.note,.tabs){border-radius:8px}
+[data-theme=slate] #home .result-hero{border-top:3px solid var(--accent)}
+[data-theme=forest] .mood-orbit{background:var(--surface);border-radius:50%}
+[data-theme=forest] .advice-block,
+[data-theme=copper] .advice-block{padding:8px 4px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+[data-theme=plum] #home-title,
+[data-theme=wine] #home-title,
+[data-theme=copper] #home-title{font-family:var(--editorial-font);font-weight:400;letter-spacing:0}
+[data-theme=plum] #home .result-hero{border-radius:28px 28px 12px 12px}
+[data-theme=wine] #home .result-hero{border-bottom:3px solid var(--accent);grid-template-areas:"heading heading" "date date" "orbit score" "orbit mood";grid-template-columns:var(--orbit-size) minmax(0,1fr)}
+[data-theme=deep] #home .result-hero{border-radius:16px 36px 36px 16px}
+[data-theme=deep] .mood-orbit svg{stroke-width:6}
+[data-theme=cobalt] #home .result-hero{border-color:var(--selected-border)}
+[data-theme=cobalt] .tabs [aria-current=page]{box-shadow:none;background:var(--accent);color:var(--on-accent)}
+[data-theme=copper] #home .result-hero{border-inline-end:3px solid var(--accent)}
+[data-theme=terminal] #home .result-hero{border-style:dashed;border-radius:4px}
+[data-theme=terminal] :is(.score,.meta,.result-date,.history-score){font-family:var(--terminal-font);letter-spacing:0}
+.dark-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.theme-choice{
+  min-width:0;display:grid;grid-template-columns:17px minmax(0,1fr);align-items:center;
+  gap:4px 6px;padding:8px;border:1px solid var(--line);border-radius:12px;
+  color:var(--ink);background:var(--surface);cursor:pointer;font-size:.875rem;
 }
-:root[data-style=night] #home-title{
-  font-family:var(--night-display);font-weight:400;letter-spacing:0;
+.theme-choice input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.theme-choice:has(input:checked){outline:2px solid var(--accent);outline-offset:-2px}
+.theme-choice:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.theme-choice:hover{border-color:var(--accent)}
+.theme-preview{
+  grid-column:1/-1;display:grid;gap:4px;padding:6px;border-radius:6px;background:var(--background);
 }
-:root[data-style=night] #home .score{color:var(--accent)}
-:root[data-style=night] .advice-block{
-  padding:8px 4px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;
-}
-:root[data-style=night] .note summary::marker{color:var(--accent)}
-:root[data-style=night] .tabs [aria-current=page]{box-shadow:inset 0 2px var(--accent)}
+.theme-preview::before,.theme-preview::after{content:"";height:4px;border-radius:2px;background:var(--accent)}
+.theme-preview::before{width:40%}
+.theme-preview::after{width:76%;background:var(--ring)}
 </style>
 </head>
 <body>
@@ -320,24 +388,74 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
   <section id="settings" aria-labelledby="settings-title" hidden>
     <div class="screen-card">
       <h1 id="settings-title" tabindex="-1">Настройки</h1>
-      <fieldset id="settings-styles" class="style-options">
-        <legend>Стили</legend>
-        <label class="option style-option">
-          <input type="radio" name="style" value="green" checked>
-          <span class="swatch swatch-green" aria-hidden="true"></span>
-          <span><strong>Зелёный</strong><small>Мягкие зелёные оттенки</small></span>
-        </label>
-        <label class="option style-option">
-          <input type="radio" name="style" value="lilac">
-          <span class="swatch swatch-lilac" aria-hidden="true"></span>
-          <span><strong>Сиреневый</strong><small>Светлые лавандовые оттенки</small></span>
-        </label>
-        <label class="option style-option">
-          <input type="radio" name="style" value="night">
-          <span class="swatch swatch-night" aria-hidden="true"></span>
-          <span><strong>Ночной</strong><small>Тёмное оформление</small></span>
-        </label>
-      </fieldset>
+      <div id="settings-styles">
+        <fieldset class="style-options">
+          <legend>Светлые</legend>
+          <label class="option style-option">
+            <input type="radio" name="style" value="green" checked>
+            <span class="swatch swatch-green" aria-hidden="true"></span>
+            <span><strong>Зелёный</strong><small>Мягкие зелёные оттенки</small></span>
+          </label>
+          <label class="option style-option">
+            <input type="radio" name="style" value="lilac">
+            <span class="swatch swatch-lilac" aria-hidden="true"></span>
+            <span><strong>Сиреневый</strong><small>Светлые лавандовые оттенки</small></span>
+          </label>
+        </fieldset>
+        <fieldset class="dark-options">
+          <legend>Тёмные</legend>
+          <label class="theme-choice" data-theme="night" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="night">
+            <span>Графит</span>
+          </label>
+          <label class="theme-choice" data-theme="oled" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="oled">
+            <span>Уголь</span>
+          </label>
+          <label class="theme-choice" data-theme="slate" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="slate">
+            <span>Сланец</span>
+          </label>
+          <label class="theme-choice" data-theme="forest" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="forest">
+            <span>Хвоя</span>
+          </label>
+          <label class="theme-choice" data-theme="plum" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="plum">
+            <span>Слива</span>
+          </label>
+          <label class="theme-choice" data-theme="wine" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="wine">
+            <span>Бордо</span>
+          </label>
+          <label class="theme-choice" data-theme="deep" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="deep">
+            <span>Глубина</span>
+          </label>
+          <label class="theme-choice" data-theme="cobalt" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="cobalt">
+            <span>Кобальт</span>
+          </label>
+          <label class="theme-choice" data-theme="copper" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="copper">
+            <span>Медь</span>
+          </label>
+          <label class="theme-choice" data-theme="terminal" data-dark>
+            <span class="theme-preview" aria-hidden="true"></span>
+            <input type="radio" name="style" value="terminal">
+            <span>Терминал</span>
+          </label>
+        </fieldset>
+      </div>
       <p id="settings-message" role="status" hidden>Стиль применён, но его не удалось сохранить для следующего запуска.</p>
       <button type="button" id="settings-survey" class="outline" hidden>К опросу</button>
     </div>
@@ -619,7 +737,12 @@ function openMain(moveFocus = true) {
 
 function applyStyle(style) {
   const selected = styleInputs.some(input => input.value === style) ? style : 'green';
-  document.documentElement.dataset.style = selected;
+  const root = document.documentElement;
+  const dark = selected !== 'green' && selected !== 'lilac';
+  root.dataset.style = selected;
+  root.toggleAttribute('data-dark', dark);
+  if (dark) root.dataset.theme = selected;
+  else delete root.dataset.theme;
   for (const input of styleInputs) input.checked = input.value === selected;
 }
 

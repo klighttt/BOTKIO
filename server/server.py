@@ -21,6 +21,8 @@ COOKIE = "mood_session"
 LIFETIME = 30 * 24 * 3600
 MAX_BODY = 32768
 MAX_USAGE_INTERVAL_MS = 15000
+BASE_STYLES = {"green", "lilac", "night"}
+DARK_VARIANTS = {"oled", "slate", "forest", "plum", "wine", "deep", "cobalt", "copper", "terminal"}
 KDF_SLOTS = BoundedSemaphore(2)
 ATTEMPTS = {}
 ATTEMPT_LOCK = Lock()
@@ -188,8 +190,12 @@ class Handler(BaseHTTPRequestHandler):
             return None, None
         digest = token_digest(item.value)
         user = db.execute(
-            """SELECT u.id,u.login,u.style,u.is_admin,s.admin_open FROM sessions s
-               JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?""",
+            """SELECT u.id,u.login,
+                      CASE WHEN u.style='night' THEN COALESCE(d.style,u.style) ELSE u.style END AS style,
+                      u.is_admin,s.admin_open
+               FROM sessions s JOIN users u ON u.id=s.user_id
+               LEFT JOIN user_dark_styles d ON d.user_id=u.id
+               WHERE s.token_hash=? AND s.expires>?""",
             (digest, int(time.time()))).fetchone()
         return user, digest
 
@@ -300,9 +306,19 @@ class Handler(BaseHTTPRequestHandler):
             return {"result": result(db, uid)}, None
         if method == "POST" and path == "/api/style":
             style = field(data, "style", 10)
-            if style not in ("green", "lilac", "night"):
+            if style not in BASE_STYLES and style not in DARK_VARIANTS:
                 raise APIError(400, "Неизвестный стиль.")
-            db.execute("UPDATE users SET style=? WHERE id=?", (style, uid))
+            if style in DARK_VARIANTS:
+                # Keep the existing users.style constraint compatible with old databases.
+                db.execute("UPDATE users SET style='night' WHERE id=?", (uid,))
+                db.execute(
+                    """INSERT INTO user_dark_styles(user_id,style) VALUES (?,?)
+                       ON CONFLICT(user_id) DO UPDATE SET style=excluded.style""",
+                    (uid, style),
+                )
+            else:
+                db.execute("UPDATE users SET style=? WHERE id=?", (style, uid))
+                db.execute("DELETE FROM user_dark_styles WHERE user_id=?", (uid,))
             audit(db, uid, "change_style")
             return {"style": style}, None
         if method == "GET" and path == "/api/messages":
