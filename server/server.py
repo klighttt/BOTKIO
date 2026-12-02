@@ -13,7 +13,7 @@ import sqlite3
 from threading import Lock, BoundedSemaphore
 import time
 import unicodedata
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 PAGE = ROOT.parent / "app/src/main/assets/index.html"
@@ -24,6 +24,29 @@ MAX_USAGE_INTERVAL_MS = 15000
 BASE_STYLES = {"green", "lilac", "night"}
 DARK_VARIANTS = {"oled", "slate"}
 AVAILABLE_STYLES = BASE_STYLES | DARK_VARIANTS
+QUESTIONS_PER_DAY = 7
+MOOD_QUESTIONS = (
+    ("Насколько тебе сейчас радостно?", False),
+    ("Насколько тебе сейчас грустно?", True),
+    ("Насколько тебе сейчас спокойно?", False),
+    ("Насколько ты сейчас раздражён?", True),
+    ("Насколько тебе сейчас интересно то, чем ты занимаешься?", False),
+    ("Насколько тебя сейчас тяготят переживания?", True),
+    ("Насколько тебе сейчас приятно то, что происходит вокруг?", False),
+    ("Насколько сейчас тебе не хватает сил?", True),
+    ("Насколько тебе хочется заняться чем-нибудь приятным?", False),
+    ("Насколько ты сейчас чувствуешь напряжение?", True),
+    ("Насколько легко тебе сейчас замечать приятные мелочи?", False),
+    ("Насколько тебе сейчас одиноко?", True),
+    ("Насколько тебя радует мысль о ближайших планах?", False),
+    ("Насколько тебе сейчас трудно собраться с мыслями?", True),
+    ("Насколько тебе сейчас комфортно там, где ты находишься?", False),
+    ("Насколько тебе сейчас тревожно?", True),
+    ("Насколько ты сейчас доволен тем, как проходит день?", False),
+    ("Насколько тебе сейчас хочется от всего отстраниться?", True),
+    ("Насколько тебе сейчас легко улыбнуться?", False),
+    ("Насколько сейчас всё кажется тебе утомительным?", True),
+)
 KDF_SLOTS = BoundedSemaphore(2)
 ATTEMPTS = {}
 ATTEMPT_LOCK = Lock()
@@ -115,9 +138,35 @@ def messages(db, user):
     return rows(db, "SELECT id,text,sender,created_at FROM messages WHERE user_id=? ORDER BY id", (user,))
 
 
-def result(db, user):
-    row = db.execute("SELECT date,score,note FROM results WHERE user_id=?", (user,)).fetchone()
+def result(db, user, day=None):
+    if day is None:
+        row = db.execute(
+            "SELECT date,score,note FROM daily_results WHERE user_id=? ORDER BY date DESC LIMIT 1",
+            (user,),
+        ).fetchone()
+    else:
+        row = db.execute(
+            "SELECT date,score,note FROM daily_results WHERE user_id=? AND date=?", (user, day),
+        ).fetchone()
     return dict(row) if row else None
+
+
+def survey_date(value):
+    try:
+        day = date.fromisoformat(value)
+        if day.isoformat() == value:
+            return day
+    except (TypeError, ValueError):
+        pass
+    raise APIError(400, "Некорректная дата.")
+
+
+def questions_for(day):
+    start = day.toordinal() * QUESTIONS_PER_DAY % len(MOOD_QUESTIONS)
+    return tuple(
+        MOOD_QUESTIONS[(start + index) % len(MOOD_QUESTIONS)]
+        for index in range(QUESTIONS_PER_DAY)
+    )
 
 
 def add_message(db, user, value, sender):
@@ -142,7 +191,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_request(self, method):
         try:
-            path = urlsplit(self.path).path
+            request = urlsplit(self.path)
+            path = request.path
             if self.headers.get("Host") not in self.server.hosts:
                 raise APIError(403, "Недопустимый адрес сервера.")
             if path == "/" and method == "GET":
@@ -151,6 +201,8 @@ class Handler(BaseHTTPRequestHandler):
             if not path.startswith("/api/"):
                 raise APIError(404, "Страница не найдена.")
             data = self.read_post() if method == "POST" else {}
+            if method == "GET" and path == "/api/me":
+                data = {key: values[0] for key, values in parse_qs(request.query).items()}
             with connection(self.server.db_path) as db:
                 payload, cookie = self.route(db, method, path, data)
             self.json_response(200, payload, cookie)
@@ -256,8 +308,16 @@ class Handler(BaseHTTPRequestHandler):
         can_admin = bool(user["is_admin"] and user["admin_open"])
         if method == "GET" and path == "/api/me":
             style = user["style"] if user["style"] in AVAILABLE_STYLES else "night"
+            requested_day = data.get("date")
+            day = survey_date(requested_day) if requested_day is not None else date.today()
+            history = rows(db, "SELECT date,score,note FROM daily_results WHERE user_id=? ORDER BY date DESC", (uid,))
+            today_key = day.isoformat()
+            today = next((entry for entry in history if entry["date"] == today_key), None)
             return {"user": {"id": uid, "login": user["login"], "style": style,
-                             "admin": can_admin}, "result": result(db, uid)}, None
+                             "admin": can_admin},
+                    "result": today if requested_day is not None else (history[0] if history else None),
+                    "history": history,
+                    "questions": [] if today else [text for text, _ in questions_for(day)]}, None
         if method == "POST" and path == "/api/logout":
             db.execute("DELETE FROM sessions WHERE token_hash=?", (digest,))
             audit(db, uid, "logout")
@@ -283,29 +343,32 @@ class Handler(BaseHTTPRequestHandler):
             return {"ok": True}, None
         if method == "POST" and path == "/api/score":
             values, day = data.get("answers"), field(data, "date", 10)
-            if not isinstance(values, list) or len(values) != 7 or any(
+            if not isinstance(values, list) or len(values) != QUESTIONS_PER_DAY or any(
                 type(value) is not int or not 0 <= value <= 4 for value in values
             ):
                 raise APIError(400, "Нужно семь ответов от 0 до 4.")
-            try:
-                if date.fromisoformat(day).isoformat() != day:
-                    raise ValueError
-            except ValueError:
-                raise APIError(400, "Некорректная дата.")
-            total = sum(4 - value if index in (1, 3, 5) else value for index, value in enumerate(values))
+            questions = questions_for(survey_date(day))
+            total = sum(4 - value if reverse else value for value, (_, reverse) in zip(values, questions))
             score = (84 + 18 * total) // 56
-            cur = db.execute("INSERT INTO results(user_id,date,score) VALUES(?,?,?) ON CONFLICT(user_id) DO NOTHING",
-                             (uid, day, score))
+            cur = db.execute(
+                "INSERT INTO daily_results(user_id,date,score) VALUES(?,?,?) ON CONFLICT(user_id,date) DO NOTHING",
+                (uid, day, score),
+            )
             if cur.rowcount:
                 audit(db, uid, "complete_survey")
-            return {"result": result(db, uid)}, None
+            return {"result": result(db, uid, day)}, None
         if method == "POST" and path == "/api/note":
             note = field(data, "note", 500).strip()
-            cur = db.execute("UPDATE results SET note=? WHERE user_id=?", (note, uid))
+            if "date" in data:
+                day = survey_date(field(data, "date", 10)).isoformat()
+            else:
+                latest = result(db, uid)
+                day = latest["date"] if latest else None
+            cur = db.execute("UPDATE daily_results SET note=? WHERE user_id=? AND date=?", (note, uid, day))
             if not cur.rowcount:
                 raise APIError(409, "Сначала пройдите опрос.")
             audit(db, uid, "save_note" if note else "clear_note")
-            return {"result": result(db, uid)}, None
+            return {"result": result(db, uid, day)}, None
         if method == "POST" and path == "/api/style":
             style = field(data, "style", 10)
             if style not in AVAILABLE_STYLES:
@@ -379,6 +442,18 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+def migrate_daily_results(db):
+    migration = db.execute(
+        "INSERT INTO applied_migrations(name) VALUES ('daily_results') ON CONFLICT DO NOTHING RETURNING name",
+    ).fetchone()
+    if migration is not None:
+        db.execute(
+            """INSERT INTO daily_results(user_id,date,score,note)
+               SELECT user_id,date,score,note FROM results WHERE 1
+               ON CONFLICT(user_id,date) DO NOTHING"""
+        )
+
+
 def grant_existing_klight(db):
     migration = db.execute(
         "INSERT INTO applied_migrations(name) VALUES (?) ON CONFLICT DO NOTHING RETURNING name",
@@ -410,6 +485,7 @@ def main():
     args.db.parent.mkdir(parents=True, exist_ok=True)
     with connection(args.db) as db:
         db.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
+        migrate_daily_results(db)
         if args.grant_admin is not None or args.revoke_admin is not None:
             value = args.grant_admin if args.grant_admin is not None else args.revoke_admin
             try:

@@ -33,5 +33,11 @@ CREATE TABLE IF NOT EXISTS results (
  date TEXT NOT NULL, score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 10),
  note TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS daily_results (
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ date TEXT NOT NULL, score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 10),
+ note TEXT NOT NULL DEFAULT '',
+ PRIMARY KEY (user_id,date)
+);
 CREATE INDEX IF NOT EXISTS messages_user ON messages(user_id,id);
 CREATE INDEX IF NOT EXISTS activity_user ON activity(user_id,id);

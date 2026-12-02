@@ -412,16 +412,6 @@ fieldset legend{padding:0 0 8px;color:var(--muted);font-size:.875rem}
 <script>
 'use strict';
 
-const questions = [
-  {text: 'Насколько тебе сейчас радостно?', reverse: false},
-  {text: 'Насколько тебе сейчас грустно?', reverse: true},
-  {text: 'Насколько тебе сейчас спокойно?', reverse: false},
-  {text: 'Насколько ты сейчас раздражён?', reverse: true},
-  {text: 'Насколько тебе сейчас интересно то, чем ты занимаешься?', reverse: false},
-  {text: 'Насколько тебя сейчас тяготят переживания?', reverse: true},
-  {text: 'Насколько тебе сейчас приятно то, что происходит вокруг?', reverse: false}
-];
-
 const moods = [
   {max: 2, face: '😞', label: 'Очень низкое настроение', advice: [
     ['Выбери одно простое действие', 'Выпей воды, умойся или на минуту открой окно. Выбери то, что сейчас легче всего.'],
@@ -460,16 +450,6 @@ const moods = [
   ]}
 ];
 
-function calculateScore(answers) {
-  if (answers.length !== questions.length ||
-      Array.from(answers).some(value => !Number.isInteger(value) || value < 0 || value > 4)) {
-    throw new RangeError('Нужно семь ответов со значениями от 0 до 4.');
-  }
-  const total = answers.reduce((sum, value, index) =>
-    sum + (questions[index].reverse ? 4 - value : value), 0);
-  return Math.round(1 + 9 * total / (questions.length * 4));
-}
-
 function moodFor(score) {
   return moods.find(mood => score <= mood.max);
 }
@@ -488,6 +468,11 @@ const sections = {
 };
 const dateFormatter = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'});
 let savedResult = null;
+let resultHistory = [];
+let surveyDay = null;
+let questions = [];
+let answers = [];
+let sessionRequest = 0;
 let account = null;
 let registering = false;
 let targetId = null;
@@ -526,9 +511,11 @@ async function api(path, data) {
 
 function resetAccount() {
   accountEpoch += 1;
-  account = savedResult = targetId = noteDay = null;
+  account = savedResult = targetId = noteDay = surveyDay = null;
   usageSample = null;
-  answers.fill(null);
+  resultHistory = [];
+  questions = [];
+  answers = [];
   currentQuestion = 0;
   for (const id of ['note', 'support-text', 'password']) byId(id).value = '';
   for (const id of ['dialog', 'admin-dialog', 'admin-users', 'history-list']) byId(id).replaceChildren();
@@ -545,35 +532,44 @@ function track(action) {
 }
 
 async function refreshSession() {
+  const request = ++sessionRequest;
+  const epoch = accountEpoch;
+  const day = localDay();
   try {
-    const state = await api('me');
+    const state = await api('me?date=' + encodeURIComponent(day));
+    if (request !== sessionRequest || epoch !== accountEpoch) return;
+    if (day !== localDay()) return refreshSession();
     resetAccount();
     account = state.user;
-    savedResult = state.result ?? null;
     if (account) {
+      surveyDay = day;
+      savedResult = state.result;
+      resultHistory = state.history;
+      questions = state.questions;
+      answers = questions.map(() => null);
       sampleUsage();
       applyStyle(account.style);
       openMain();
     } else showScreen('account');
   } catch (error) {
-    showScreen('unavailable');
+    if (request === sessionRequest && epoch === accountEpoch) showScreen('unavailable');
   }
 }
 let screen = 'survey';
 let currentQuestion = 0;
-const answers = Array(questions.length).fill(null);
 
 function showScreen(name, moveFocus = true) {
   screen = name;
   for (const section of Object.keys(sections)) byId(section).hidden = section !== name;
-  const hasResult = account !== null && savedResult !== null;
+  const hasResult = account !== null && resultHistory.length > 0 && name !== 'unavailable';
+  byId('survey-settings').hidden = hasResult;
   const showAdmin = hasResult && account.admin;
   byId('open-admin').hidden = !showAdmin;
   byId('tabs').classList.toggle('has-admin', showAdmin);
   byId('tabs').hidden = !hasResult;
   document.body.classList.toggle('has-navigation', hasResult);
   for (const [id, target] of [['open-main', 'home'], ['open-settings', 'settings'], ['open-profile', 'profile'], ['open-support', 'support'], ['open-admin', 'admin']]) {
-    if (name === target) byId(id).setAttribute('aria-current', 'page');
+    if (name === target || (name === 'survey' && target === 'home')) byId(id).setAttribute('aria-current', 'page');
     else byId(id).removeAttribute('aria-current');
   }
   if (moveFocus) {
@@ -583,7 +579,7 @@ function showScreen(name, moveFocus = true) {
 }
 
 function renderQuestion(moveFocus = true) {
-  byId('question').textContent = questions[currentQuestion].text;
+  byId('question').textContent = questions[currentQuestion];
   byId('step').textContent = 'Вопрос ' + (currentQuestion + 1) + ' из ' + questions.length;
   byId('progress').value = currentQuestion + 1;
   for (const radio of radios) radio.checked = Number(radio.value) === answers[currentQuestion];
@@ -620,17 +616,23 @@ function renderResult(result, moveFocus = true) {
   showScreen('home', moveFocus);
 }
 
+function rememberResult(result) {
+  savedResult = result;
+  resultHistory = [result, ...resultHistory.filter(item => item.date !== result.date)];
+  resultHistory.sort((left, right) => right.date.localeCompare(left.date));
+}
+
 async function completeSurvey() {
   const epoch = accountEpoch;
   const button = byId('next');
   button.disabled = true;
   byId('previous').disabled = true;
   try {
-    const {result} = await api('score', {date:localDay(), answers:answers.slice()});
+    const {result} = await api('score', {date:surveyDay, answers:answers.slice()});
     if (epoch !== accountEpoch) return;
-    savedResult = result;
+    rememberResult(result);
     byId('save-message').hidden = true;
-    renderResult(result);
+    openMain();
   } catch (error) {
     if (epoch !== accountEpoch) return;
     byId('save-message').textContent = error.message;
@@ -643,6 +645,7 @@ async function completeSurvey() {
 
 function openMain(moveFocus = true) {
   if (!account) showScreen('account', moveFocus);
+  else if (surveyDay !== localDay()) refreshSession();
   else if (savedResult === null) renderQuestion(moveFocus);
   else renderResult(savedResult, moveFocus);
 }
@@ -659,9 +662,9 @@ function applyStyle(style) {
 }
 
 function showProfile() {
-  if (!account || savedResult === null) return;
+  if (!account || !resultHistory.length) return;
   byId('profile-login').textContent = account.login;
-  const rows = [savedResult].map(({date, score, note: savedNote}) => {
+  const rows = resultHistory.map(({date, score, note: savedNote}) => {
     const mood = moodFor(score);
     const row = document.createElement('li');
     const icon = document.createElement('span');
@@ -742,9 +745,9 @@ function bindForm(id, handler) {
 bindForm('note-form', async epoch => {
   if (!savedResult) return;
   try {
-    const {result} = await api('note', {note:byId('note').value});
+    const {result} = await api('note', {date:savedResult.date, note:byId('note').value});
     if (epoch !== accountEpoch) return;
-    savedResult = result;
+    rememberResult(result);
     byId('note').value = result.note;
     byId('note-status').textContent = result.note ? 'Заметка сохранена.' : 'Заметка очищена.';
   } catch (error) {
@@ -788,8 +791,8 @@ byId('open-profile').onclick = () => { track('open_profile'); showProfile(); };
 byId('open-main').onclick = () => { track('open_home'); openMain(); };
 byId('open-settings').onclick = () => {
   if (!account) return;
-  byId('settings-styles').hidden = savedResult === null;
-  byId('settings-survey').hidden = savedResult !== null;
+  byId('settings-styles').hidden = !resultHistory.length;
+  byId('settings-survey').hidden = resultHistory.length > 0;
   track('open_settings');
   showScreen('settings');
 };
@@ -857,7 +860,7 @@ async function refreshChat() {
 }
 
 byId('open-support').onclick = () => {
-  if (!savedResult) return;
+  if (!resultHistory.length) return;
   track('open_support');
   byId('support-status').textContent = '';
   showScreen('support');
@@ -956,7 +959,18 @@ function sampleUsage() {
   usageSample = current;
   api('usage', {elapsed_ms: elapsed <= 15000 ? elapsed : 0}).catch(() => {});
 }
-document.addEventListener('visibilitychange', sampleUsage);
+function checkSurveyDay() {
+  if (!document.hidden && account && !logoutBusy && !surveyBusy && surveyDay !== localDay()) {
+    refreshSession();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  sampleUsage();
+  checkSurveyDay();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) checkSurveyDay();
+});
 window.setInterval(sampleUsage, 10000);
 byId('launch-hint').hidden = true;
 refreshSession();
